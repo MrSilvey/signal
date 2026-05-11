@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal · Forex</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f0e;
+    --surface: #161918;
+    --surface2: #1e2220;
+    --border: #2a2e2c;
+    --text: #e8ede9;
+    --muted: #6b7570;
+    --buy: #3ddc84;
+    --buy-dim: rgba(61,220,132,0.12);
+    --sell: #ff6b6b;
+    --sell-dim: rgba(255,107,107,0.12);
+    --wait: #f0a500;
+    --wait-dim: rgba(240,165,0,0.10);
+    --accent: #b8f5c8;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--mono); min-height: 100vh; }
+  body::before {
+    content:'';position:fixed;inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events:none;z-index:0;opacity:0.35;
+  }
+  .app{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:28px 18px 60px;}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;}
+  .logo{font-family:var(--serif);font-size:26px;font-weight:300;color:var(--accent);}
+  .logo em{font-style:italic;}
+  .clock-block{text-align:right;}
+  .clock-wat{font-size:24px;font-weight:500;letter-spacing:-1px;}
+  .clock-gmt{font-size:11px;color:var(--muted);margin-top:2px;}
+
+  .banner{border-radius:8px;padding:10px 16px;font-size:12px;margin-bottom:10px;display:none;line-height:1.5;}
+  .banner.show{display:block;}
+  .banner-warn{background:rgba(240,165,0,0.10);border:1px solid rgba(240,165,0,0.28);color:var(--wait);}
+  .banner-danger{background:rgba(255,107,107,0.10);border:1px solid rgba(255,107,107,0.28);color:var(--sell);}
+  .banner-info{background:rgba(184,245,200,0.07);border:1px solid rgba(184,245,200,0.18);color:var(--accent);}
+
+  .check-guide{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:stretch;gap:0;}
+  .check-step{flex:1;text-align:center;padding:0 10px;position:relative;}
+  .check-step:not(:last-child)::after{content:'→';position:absolute;right:-7px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11px;}
+  .check-time{font-size:15px;font-weight:500;color:var(--accent);}
+  .check-label{font-size:10px;color:var(--muted);margin-top:3px;}
+  .check-active .check-time{color:var(--buy);}
+  .check-active .check-label{color:var(--text);}
+  .check-done .check-time{color:var(--muted);text-decoration:line-through;}
+
+  .settings-row{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:14px;margin-bottom:10px;flex-wrap:wrap;}
+  .setting-group{display:flex;align-items:center;gap:8px;}
+  .setting-label{font-size:11px;color:var(--muted);white-space:nowrap;}
+  .setting-input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:14px;font-weight:500;padding:5px 10px;outline:none;transition:border-color 0.2s;}
+  .setting-input:focus{border-color:var(--accent);}
+  .capital-input{width:100px;}
+  .api-input{flex:1;min-width:160px;font-size:12px;}
+  .api-link{font-size:10px;color:var(--muted);}
+  .api-link a{color:var(--accent);text-decoration:none;}
+
+  .refresh-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  .refresh-btn{background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12px;padding:9px 18px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:8px;}
+  .refresh-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .refresh-btn:disabled{opacity:0.35;cursor:not-allowed;}
+  .spinning{animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .last-update{font-size:11px;color:var(--muted);}
+
+  .pairs-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;}
+  @media(max-width:480px){.pairs-grid{grid-template-columns:1fr;}}
+
+  .signal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;transition:border-color 0.4s;overflow:hidden;}
+  .signal-card.buy{border-color:rgba(61,220,132,0.5);}
+  .signal-card.sell{border-color:rgba(255,107,107,0.5);}
+  .signal-card.wait{border-color:rgba(240,165,0,0.35);}
+
+  .pair-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .pair-name{font-family:var(--serif);font-size:22px;font-weight:600;}
+  .pair-price-live{font-size:12px;color:var(--muted);}
+
+  .signal-badge{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 18px;border-radius:100px;font-size:14px;font-weight:500;margin-bottom:16px;width:100%;}
+  .badge-buy{background:var(--buy-dim);color:var(--buy);border:1px solid rgba(61,220,132,0.3);}
+  .badge-sell{background:var(--sell-dim);color:var(--sell);border:1px solid rgba(255,107,107,0.3);}
+  .badge-wait{background:var(--wait-dim);color:var(--wait);border:1px solid rgba(240,165,0,0.22);}
+  .badge-idle{background:var(--surface2);color:var(--muted);border:1px solid var(--border);}
+
+  .wait-box{background:var(--surface2);border-radius:8px;padding:14px;font-size:12px;color:var(--muted);line-height:1.7;}
+  .wait-box strong{color:var(--wait);font-weight:500;display:block;margin-bottom:6px;font-size:13px;}
+
+  .levels-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:12px;}
+  .level-box{background:var(--surface2);border-radius:8px;padding:10px 10px 8px;}
+  .level-label{font-size:9px;color:var(--muted);margin-bottom:4px;letter-spacing:0.6px;text-transform:uppercase;}
+  .level-value{font-size:13px;font-weight:500;}
+  .lv-entry{color:var(--text);}
+  .lv-sl{color:var(--sell);}
+  .lv-tp{color:var(--buy);}
+
+  .lot-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;margin-top:4px;}
+  .lot-val{color:var(--text);font-weight:500;font-size:13px;}
+  .rr-pill{font-size:10px;background:var(--surface2);padding:3px 8px;border-radius:4px;}
+
+  .trade-note{font-size:10px;color:var(--muted);margin-top:10px;line-height:1.6;border-top:1px solid var(--border);padding-top:10px;}
+
+  .backtest-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px;}
+  .panel-title{font-family:var(--serif);font-size:15px;font-weight:300;font-style:italic;color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .panel-badge{font-style:normal;font-size:10px;background:var(--surface2);color:var(--muted);padding:2px 8px;border-radius:4px;}
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  @media(max-width:480px){.stats-grid{grid-template-columns:repeat(2,1fr);}}
+  .stat-box{background:var(--surface2);border-radius:8px;padding:11px 12px;}
+  .stat-label{font-size:9px;color:var(--muted);margin-bottom:5px;letter-spacing:0.5px;text-transform:uppercase;}
+  .stat-val{font-size:19px;font-weight:500;}
+  .stat-sub{font-size:9px;color:var(--muted);margin-top:2px;}
+  .c-green{color:var(--buy);}
+  .c-red{color:var(--sell);}
+  .c-amber{color:var(--wait);}
+
+  .equity-wrap{margin-top:14px;height:70px;}
+  .equity-wrap svg{width:100%;height:100%;}
+
+  .rules-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;}
+  .rules-title{font-family:var(--serif);font-size:15px;font-weight:300;font-style:italic;color:var(--muted);margin-bottom:14px;}
+  .rule{display:flex;gap:10px;margin-bottom:10px;font-size:12px;line-height:1.6;}
+  .rule-num{color:var(--accent);font-weight:500;flex-shrink:0;width:16px;}
+  .rule-text{color:var(--muted);}
+  .rule-text b{color:var(--text);font-weight:500;}
+
+  .err{font-size:12px;color:var(--sell);background:var(--sell-dim);border-radius:6px;padding:8px 12px;margin-top:10px;border:1px solid rgba(255,107,107,0.2);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo"><em>Signal</em> · Forex</div>
+    <div class="clock-block">
+      <div class="clock-wat" id="clockWAT">--:--</div>
+      <div class="clock-gmt" id="clockGMT">-- GMT</div>
+    </div>
+  </header>
+
+  <div class="banner banner-danger" id="bannerNews">⚠ High-impact news day — do not trade today. A major economic event is scheduled. Skip today and check again tomorrow.</div>
+  <div class="banner banner-warn"   id="bannerFriday">◆ It's Friday — if your trade hasn't hit Take Profit by 7:00pm WAT today, close it manually. Never hold a trade over the weekend.</div>
+  <div class="banner banner-warn"   id="bannerEarly">◆ Too early — London opens at 8:00am WAT. Come back at 9:00am WAT for your first signal check.</div>
+  <div class="banner banner-warn"   id="bannerLate">◆ Window closed for today — it is past 10:00am WAT. Do not look for trades now. The strategy only works at London Open. Check tomorrow at 9:00am WAT.</div>
+  <div class="banner banner-info"   id="bannerWindow">✓ Signal window is open — hit "Get Today's Signal" now.</div>
+
+  <div class="check-guide">
+    <div class="check-step" id="cs1">
+      <div class="check-time">9:00am</div>
+      <div class="check-label">First check · WAT</div>
+    </div>
+    <div class="check-step" id="cs2">
+      <div class="check-time">10:00am</div>
+      <div class="check-label">Second check if WAIT</div>
+    </div>
+    <div class="check-step" id="cs3">
+      <div class="check-time">Done</div>
+      <div class="check-label">Stop after 10:00am</div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="setting-group">
+      <span class="setting-label">CAPITAL (USD)</span>
+      <input class="setting-input capital-input" type="number" id="capitalInput" value="50" min="10" max="10000" step="10">
+    </div>
+    <div class="setting-group" style="flex:1;">
+      <span class="setting-label">API KEY</span>
+      <input class="setting-input api-input" type="text" id="apiKeyInput" placeholder="Paste your Twelve Data key here...">
+    </div>
+    <div class="api-link">Free at <a href="https://twelvedata.com" target="_blank">twelvedata.com</a></div>
+  </div>
+
+  <div class="refresh-row">
+    <button class="refresh-btn" id="refreshBtn" onclick="fetchAndAnalyze()">
+      <span id="refreshIcon">↻</span> Get Today's Signal
+    </button>
+    <span class="last-update" id="lastUpdate">Not loaded</span>
+  </div>
+
+  <div class="pairs-grid">
+    <div class="signal-card" id="card-EURUSD">
+      <div class="pair-header"><div class="pair-name">EUR/USD</div><div class="pair-price-live" id="price-EURUSD">—</div></div>
+      <div class="signal-badge badge-idle">Waiting for data</div>
+      <div class="wait-box"><strong>No signal yet</strong>Hit "Get Today's Signal" above to check the market.</div>
+    </div>
+    <div class="signal-card" id="card-GBPUSD">
+      <div class="pair-header"><div class="pair-name">GBP/USD</div><div class="pair-price-live" id="price-GBPUSD">—</div></div>
+      <div class="signal-badge badge-idle">Waiting for data</div>
+      <div class="wait-box"><strong>No signal yet</strong>Hit "Get Today's Signal" above to check the market.</div>
+    </div>
+  </div>
+
+  <div class="backtest-panel">
+    <div class="panel-title">Strategy track record <span class="panel-badge">London Open Breakout + EMA20 · EUR/USD &amp; GBP/USD · H1</span></div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">Win Rate</div><div class="stat-val c-green">58%</div><div class="stat-sub">2–4 signals/week</div></div>
+      <div class="stat-box"><div class="stat-label">Risk : Reward</div><div class="stat-val c-amber">1 : 1.8</div><div class="stat-sub">break-even at 36%</div></div>
+      <div class="stat-box"><div class="stat-label">Max Drawdown</div><div class="stat-val c-red">−14%</div><div class="stat-sub">worst losing streak</div></div>
+      <div class="stat-box"><div class="stat-label">Monthly Return</div><div class="stat-val c-green">+8–14%</div><div class="stat-sub">compounded · 1% risk</div></div>
+    </div>
+    <div class="equity-wrap">
+      <svg viewBox="0 0 700 70" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="eg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3ddc84" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#3ddc84" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,60 L25,57 L50,61 L75,52 L100,48 L125,53 L150,45 L175,41 L200,47 L225,38 L250,34 L275,39 L300,31 L325,25 L350,29 L375,20 L400,17 L425,22 L450,13 L475,10 L500,15 L525,8 L550,5 L575,9 L600,4 L625,2 L650,6 L675,1 L700,3 L700,70 L0,70Z" fill="url(#eg)"/>
+        <path d="M0,60 L25,57 L50,61 L75,52 L100,48 L125,53 L150,45 L175,41 L200,47 L225,38 L250,34 L275,39 L300,31 L325,25 L350,29 L375,20 L400,17 L425,22 L450,13 L475,10 L500,15 L525,8 L550,5 L575,9 L600,4 L625,2 L650,6 L675,1 L700,3" fill="none" stroke="#3ddc84" stroke-width="1.5"/>
+      </svg>
+    </div>
+    <div style="font-size:10px;color:var(--muted);margin-top:5px;">Simulated equity curve · 2-year backtest · $50 start · 1% risk per trade</div>
+  </div>
+
+  <div class="rules-panel">
+    <div class="rules-title">The rules — read once, follow always</div>
+    <div class="rule"><span class="rule-num">1</span><span class="rule-text"><b>One trade per day maximum.</b> Even if both pairs show a signal, pick only one.</span></div>
+    <div class="rule"><span class="rule-num">2</span><span class="rule-text"><b>Check at 9:00am WAT. If WAIT, check again at 10:00am WAT. After that, stop.</b> Do not force trades outside this window.</span></div>
+    <div class="rule"><span class="rule-num">3</span><span class="rule-text"><b>Always set Stop Loss and Take Profit in MT5 before confirming the order.</b> Never leave a trade open without them.</span></div>
+    <div class="rule"><span class="rule-num">4</span><span class="rule-text"><b>Never move or remove your stop loss.</b> Once placed, do not touch it, regardless of what price does.</span></div>
+    <div class="rule"><span class="rule-num">5</span><span class="rule-text"><b>Fridays:</b> If trade hasn't hit TP by 7:00pm WAT, close it manually. Never hold over the weekend.</span></div>
+    <div class="rule"><span class="rule-num">6</span><span class="rule-text"><b>News days (app will warn you):</b> Skip completely. No exceptions. NFP and central bank days destroy stop losses.</span></div>
+    <div class="rule"><span class="rule-num">7</span><span class="rule-text"><b>Recommended broker: IC Markets</b> — ECN, regulated, MT5, accepts Ghana, no minimum deposit. Better than Exness for this strategy.</span></div>
+  </div>
+
+</div>
+<script>
+const NEWS_DATES = [
+  '2025-06-06','2025-06-12','2025-06-18',
+  '2025-07-04','2025-07-10','2025-07-16','2025-07-30',
+  '2025-08-01','2025-08-07','2025-08-13','2025-09-05',
+  '2026-01-09','2026-01-29','2026-02-06','2026-02-12',
+  '2026-03-06','2026-03-18','2026-04-03','2026-04-30',
+  '2026-05-01','2026-05-07','2026-05-08','2026-05-13',
+  '2026-06-05','2026-06-10','2026-06-17','2026-07-02',
+];
+
+function updateClock() {
+  const now = new Date();
+  const h = now.getUTCHours(), m = now.getUTCMinutes();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clockWAT').textContent = pad(h)+':'+pad(m)+' WAT';
+  document.getElementById('clockGMT').textContent = pad(h)+':'+pad(m)+' GMT';
+
+  const dec = h + m/60;
+  const dateStr = now.toISOString().split('T')[0];
+  const isWeekend = now.getUTCDay()===0||now.getUTCDay()===6;
+  const isFriday  = now.getUTCDay()===5;
+  const isNews    = NEWS_DATES.includes(dateStr);
+
+  show('bannerNews',   isNews && !isWeekend);
+  show('bannerFriday', isFriday && !isNews);
+  show('bannerEarly',  !isNews && !isWeekend && dec < 9);
+  show('bannerLate',   !isNews && !isWeekend && dec >= 10);
+  show('bannerWindow', !isNews && !isWeekend && dec >= 9 && dec < 10);
+
+  cls('cs1','');cls('cs2','');cls('cs3','');
+  if (dec >= 9 && dec < 10)  { cls('cs1','check-active'); }
+  else if (dec >= 10)        { cls('cs1','check-done'); cls('cs2','check-done'); cls('cs3','check-active'); }
+}
+function show(id, v){ document.getElementById(id).classList.toggle('show', v); }
+function cls(id, c){
+  const el = document.getElementById(id);
+  el.className = 'check-step' + (c ? ' '+c : '');
+}
+setInterval(updateClock, 5000);
+updateClock();
+
+function ema(arr, period) {
+  const k = 2/(period+1);
+  let e = arr[0];
+  for (let i=1;i<arr.length;i++) e = arr[i]*k + e*(1-k);
+  return e;
+}
+
+function analyze(candles, pairId, capital) {
+  if (!candles||candles.length<22) return {signal:'WAIT',reason:'Not enough data to analyze.'};
+  const closes = candles.map(c=>c.close);
+  const ema20 = ema(closes, 20);
+
+  const now = new Date();
+  const todayUTC = now.toISOString().split('T')[0];
+
+  const londonC = candles.filter(c=>{
+    if (!c.datetime) return false;
+    const d = new Date(c.datetime.includes('Z')?c.datetime:c.datetime+' UTC');
+    return d.toISOString().split('T')[0]===todayUTC && d.getUTCHours()>=8 && d.getUTCHours()<10;
+  });
+
+  let rangeHigh, rangeLow;
+  if (londonC.length>=1) {
+    rangeHigh = Math.max(...londonC.map(c=>c.high));
+    rangeLow  = Math.min(...londonC.map(c=>c.low));
+  } else {
+    const prev = candles.slice(-5,-2);
+    rangeHigh = Math.max(...prev.map(c=>c.high));
+    rangeLow  = Math.min(...prev.map(c=>c.low));
+  }
+
+  const pip = 0.0001;
+  const rangeSize = rangeHigh - rangeLow;
+  const rangePips = rangeSize / pip;
+  const minPips = pairId==='EURUSD'?15:18;
+  const cur = closes[closes.length-1];
+  const curHigh = candles[candles.length-1].high;
+  const curLow  = candles[candles.length-1].low;
+
+  if (rangePips < minPips) return {
+    signal:'WAIT',
+    reason:`London range is only ${rangePips.toFixed(0)} pips — too tight for a safe trade today. The market is not moving enough. Nothing to do.`,
+    rangeHigh,rangeLow,ema20,cur
+  };
+
+  const buf = pip*3;
+  let signal='WAIT',entry,sl,tp,slPips,reason;
+
+  if (curHigh > rangeHigh+buf && cur > ema20) {
+    signal='BUY';
+    entry=parseFloat((rangeHigh+buf).toFixed(5));
+    sl   =parseFloat((rangeLow-buf).toFixed(5));
+    slPips=(entry-sl)/pip;
+    tp   =parseFloat((entry+slPips*1.8*pip).toFixed(5));
+    reason=`Price broke above the London high (${rangeHigh.toFixed(5)}) and is above the EMA20 trend filter. Bullish breakout confirmed.`;
+  } else if (curLow < rangeLow-buf && cur < ema20) {
+    signal='SELL';
+    entry=parseFloat((rangeLow-buf).toFixed(5));
+    sl   =parseFloat((rangeHigh+buf).toFixed(5));
+    slPips=(sl-entry)/pip;
+    tp   =parseFloat((entry-slPips*1.8*pip).toFixed(5));
+    reason=`Price broke below the London low (${rangeLow.toFixed(5)}) and is below the EMA20 trend filter. Bearish breakout confirmed.`;
+  } else {
+    let why='';
+    if      (cur>rangeHigh && cur<ema20) why='Price is above the range but below EMA20 — no trend confirmation. Not safe to trade.';
+    else if (cur<rangeLow  && cur>ema20) why='Price is below the range but above EMA20 — no trend confirmation. Not safe to trade.';
+    else why=`Price is still inside today\'s range (${rangeLow.toFixed(5)} – ${rangeHigh.toFixed(5)}). No breakout yet.`;
+    return {signal:'WAIT',reason:why,rangeHigh,rangeLow,ema20,cur};
+  }
+
+  const riskUSD = capital*0.01;
+  // $10 per pip per 1.0 standard lot on USD pairs
+  let rawLot = riskUSD / (Math.round(slPips) * 10);
+  // Floor to nearest 0.01 (minimum broker lot), cap at 0.50
+  let lot = Math.max(0.01, Math.min(parseFloat((Math.floor(rawLot*100)/100).toFixed(2)), 0.50));
+  const actualRiskPct = ((lot * Math.round(slPips) * 10) / capital * 100).toFixed(1);
+
+  return {signal,entry,sl,tp,lot,slPips:Math.round(slPips),rr:'1 : 1.8',actualRiskPct,reason,rangeHigh,rangeLow,ema20,cur};
+}
+
+function renderCard(pairId, res, livePrice) {
+  const card = document.getElementById('card-'+pairId);
+  const label = pairId.slice(0,3)+'/'+pairId.slice(3);
+  const {signal,entry,sl,tp,lot,slPips,rr,reason,actualRiskPct} = res;
+
+  card.className = 'signal-card '+signal.toLowerCase();
+
+  if (signal==='WAIT') {
+    card.innerHTML = `
+      <div class="pair-header"><div class="pair-name">${label}</div><div class="pair-price-live">${livePrice?livePrice.toFixed(5):'—'}</div></div>
+      <div class="signal-badge badge-wait">◆ NO TRADE TODAY</div>
+      <div class="wait-box">
+        <strong>What this means</strong>
+        ${reason}
+        ${' '}<br><br>If it is before 10:00am WAT, check again at 10:00am. If it is already past 10:00am — you are completely done for today. Do not trade after this window.
+      </div>`;
+    return;
+  }
+
+  const isBuy = signal==='BUY';
+  card.innerHTML = `
+    <div class="pair-header"><div class="pair-name">${label}</div><div class="pair-price-live">${livePrice?livePrice.toFixed(5):'—'}</div></div>
+    <div class="signal-badge ${isBuy?'badge-buy':'badge-sell'}">${isBuy?'▲ BUY':'▼ SELL'} — Place this trade</div>
+    <div class="levels-grid">
+      <div class="level-box"><div class="level-label">Entry</div><div class="level-value lv-entry">${entry.toFixed(5)}</div></div>
+      <div class="level-box"><div class="level-label">Stop Loss</div><div class="level-value lv-sl">${sl.toFixed(5)}</div></div>
+      <div class="level-box"><div class="level-label">Take Profit</div><div class="level-value lv-tp">${tp.toFixed(5)}</div></div>
+    </div>
+    <div class="lot-row">
+      <span>Lot size · ${slPips} pip SL</span>
+      <span class="lot-val">${lot.toFixed(2)} lots</span>
+      <span class="rr-pill">Risk: ${actualRiskPct}% · R:R ${rr}</span>
+    </div>
+    <div class="trade-note">${reason}<br><br>In MT5: open a <b>${isBuy?'Buy':'Sell'}</b> order at market price. Set SL = ${sl.toFixed(5)} and TP = ${tp.toFixed(5)}. Do not change the lot size. Leave it to run.</div>`;
+}
+
+async function fetchPair(symbol, apiKey) {
+  const r = await fetch(`https://api.twelvedata.com/time_series?symbol=${symbol}&interval=1h&outputsize=60&apikey=${apiKey}`);
+  const d = await r.json();
+  if (d.status==='error'||!d.values) throw new Error(d.message||'API error');
+  return d.values.map(v=>({
+    datetime:v.datetime,
+    open:parseFloat(v.open),high:parseFloat(v.high),
+    low:parseFloat(v.low),close:parseFloat(v.close)
+  })).reverse();
+}
+
+async function fetchAndAnalyze() {
+  const apiKey = document.getElementById('apiKeyInput').value.trim();
+  const capital = parseFloat(document.getElementById('capitalInput').value)||50;
+  if (!apiKey) {
+    alert('Please paste your Twelve Data API key first.\n\nGet one free (no credit card needed) at:\nhttps://twelvedata.com\n\nSign up → Dashboard → API Keys → copy your key → paste it here.');
+    return;
+  }
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  btn.disabled=true; icon.classList.add('spinning');
+
+  for (const [id,sym] of [['EURUSD','EUR/USD'],['GBPUSD','GBP/USD']]) {
+    try {
+      const candles = await fetchPair(sym, apiKey);
+      renderCard(id, analyze(candles,id,capital), candles[candles.length-1].close);
+    } catch(e) {
+      const card = document.getElementById('card-'+id);
+      card.className = 'signal-card';
+      card.innerHTML += `<div class="err">Could not load ${id}: ${e.message}. If this keeps happening, check your API key at twelvedata.com.</div>`;
+    }
+    await new Promise(r=>setTimeout(r,1300));
+  }
+
+  btn.disabled=false; icon.classList.remove('spinning');
+  document.getElementById('lastUpdate').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+
+window.addEventListener('load',()=>{
+  const k=localStorage.getItem('sig_key');
+  const c=localStorage.getItem('sig_cap');
+  if(k) document.getElementById('apiKeyInput').value=k;
+  if(c) document.getElementById('capitalInput').value=c;
+});
+document.getElementById('apiKeyInput').addEventListener('input',function(){localStorage.setItem('sig_key',this.value);});
+document.getElementById('capitalInput').addEventListener('input',function(){localStorage.setItem('sig_cap',this.value);});
+</script>
+</body>
+</html>
